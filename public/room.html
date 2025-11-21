@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Call - Sign Language Translator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a1a;
+            color: white;
+            overflow: hidden;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 300px;
+            height: 100vh;
+        }
+
+        .video-section {
+            display: flex;
+            flex-direction: column;
+            background: #0d0d0d;
+        }
+
+        .video-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding: 10px;
+        }
+
+        .video-wrapper {
+            position: relative;
+            background: #000;
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .video-label {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+        }
+
+        .gesture-overlay {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 15px;
+            border-radius: 10px;
+            display: none;
+            animation: fadeIn 0.3s;
+        }
+
+        .gesture-overlay.active {
+            display: block;
+        }
+
+        .gesture-text {
+            font-size: 1.5em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .gesture-confidence {
+            font-size: 0.9em;
+            opacity: 0.9;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            gap: 15px;
+            background: #1a1a1a;
+        }
+
+        .control-btn {
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            border: none;
+            cursor: pointer;
+            font-size: 1.5em;
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .control-btn:hover {
+            transform: scale(1.1);
+        }
+
+        .control-btn.video {
+            background: #667eea;
+            color: white;
+        }
+
+        .control-btn.audio {
+            background: #27ae60;
+            color: white;
+        }
+
+        .control-btn.hang-up {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .control-btn.disabled {
+            background: #555;
+            opacity: 0.5;
+        }
+
+        .sidebar {
+            background: #262626;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .sidebar-header {
+            padding: 20px;
+            border-bottom: 1px solid #333;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.2em;
+            margin-bottom: 5px;
+        }
+
+        .room-id {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #333;
+        }
+
+        .tab {
+            flex: 1;
+            padding: 15px;
+            background: none;
+            border: none;
+            color: #999;
+            cursor: pointer;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        .tab.active {
+            color: white;
+            background: #333;
+        }
+
+        .tab-content {
+            flex: 1;
+            overflow-y: auto;
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .gestures-list {
+            padding: 20px;
+        }
+
+        .gesture-item {
+            background: #333;
+            padding: 15px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .gesture-item-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 5px;
+        }
+
+        .gesture-name {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .gesture-time {
+            color: #999;
+            font-size: 0.8em;
+        }
+
+        .gesture-user {
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        .users-list {
+            padding: 20px;
+        }
+
+        .user-item {
+            display: flex;
+            align-items: center;
+            padding: 10px;
+            margin-bottom: 10px;
+            background: #333;
+            border-radius: 8px;
+        }
+
+        .user-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .user-info {
+            flex: 1;
+        }
+
+        .user-name {
+            font-weight: bold;
+        }
+
+        .user-status {
+            font-size: 0.8em;
+            color: #27ae60;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .spinner {
+            border: 4px solid #333;
+            border-top: 4px solid #667eea;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 20px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="video-section">
+            <div class="video-grid">
+                <div class="video-wrapper">
+                    <video id="localVideo" autoplay muted playsinline></video>
+                    <div class="video-label">You</div>
+                    <div class="gesture-overlay" id="localGesture">
+                        <div class="gesture-text" id="localGestureText"></div>
+                        <div class="gesture-confidence" id="localGestureConfidence"></div>
+                    </div>
+                </div>
+                <div class="video-wrapper">
+                    <video id="remoteVideo" autoplay playsinline></video>
+                    <div class="video-label" id="remoteLabel">Waiting for peer...</div>
+                    <div class="gesture-overlay" id="remoteGesture">
+                        <div class="gesture-text" id="remoteGestureText"></div>
+                        <div class="gesture-confidence" id="remoteGestureConfidence"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="controls">
+                <button class="control-btn video" id="videoBtn" onclick="toggleVideo()" title="Toggle Video">
+                    📹
+                </button>
+                <button class="control-btn audio" id="audioBtn" onclick="toggleAudio()" title="Toggle Audio">
+                    🎤
+                </button>
+                <button class="control-btn hang-up" onclick="hangUp()" title="Leave Room">
+                    📞
+                </button>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="sidebar-header">
+                <h2>Room</h2>
+                <div class="room-id" id="roomInfo">Loading...</div>
+            </div>
+
+            <div class="tabs">
+                <button class="tab active" onclick="switchTab('gestures')">Gestures</button>
+                <button class="tab" onclick="switchTab('users')">Users</button>
+            </div>
+
+            <div class="tab-content active" id="gesturesTab">
+                <div class="gestures-list" id="gesturesList">
+                    <div class="no-data">No gestures detected yet</div>
+                </div>
+            </div>
+
+            <div class="tab-content" id="usersTab">
+                <div class="users-list" id="usersList">
+                    <div class="loading">
+                        <div class="spinner"></div>
+                        <p>Loading users...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // Get URL parameters
+        const urlParams = new URLSearchParams(window.location.search);
+        const userId = urlParams.get('userId');
+        const username = urlParams.get('username');
+        const roomId = window.location.pathname.split('/').pop();
+
+        if (!userId || !username || !roomId) {
+            alert('Invalid room URL');
+            window.location.href = '/';
+        }
+
+        // Display room info
+        document.getElementById('roomInfo').textContent = `ID: ${roomId.substring(0, 8)}...`;
+
+        // Initialize Socket.IO
+        const socket = io();
+
+        // WebRTC Configuration
+        const configuration = {
+            iceServers: [
+                { urls: 'stun:stun.l.google.com:19302' },
+                { urls: 'stun:stun1.l.google.com:19302' }
+            ]
+        };
+
+        let localStream;
+        let peerConnection;
+        let remotePeerId;
+        let isVideoEnabled = true;
+        let isAudioEnabled = true;
+
+        // Gesture detection variables
+        let gestureHistory = [];
+        let detectionInterval;
+        let hands;
+        let camera;
+        let lastGesture = null;
+        let lastGestureTime = 0;
+        let gestureBuffer = [];
+        let bufferSize = 3; // Require 3 consecutive detections
+
+        // Initialize
+        init();
+
+        async function init() {
+            try {
+                // Get local media
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+
+                document.getElementById('localVideo').srcObject = localStream;
+
+                // Join room
+                socket.emit('join-room', { roomId, userId, username });
+
+                // Start gesture detection
+                startGestureDetection();
+
+                // Load room users
+                loadRoomUsers();
+
+            } catch (error) {
+                console.error('Error accessing media devices:', error);
+                alert('Failed to access camera/microphone. Please grant permissions.');
+            }
+        }
+
+        // Socket event handlers
+        socket.on('room-users', (users) => {
+            console.log('Room users:', users);
+            updateUsersList(users);
+        });
+
+        socket.on('user-connected', async ({ userId: newUserId, username: newUsername, socketId }) => {
+            console.log('User connected:', newUsername);
+            remotePeerId = socketId;
+            document.getElementById('remoteLabel').textContent = newUsername;
+
+            // Create offer
+            await createOffer(socketId);
+
+            // Update users list
+            loadRoomUsers();
+        });
+
+        socket.on('user-disconnected', ({ username: leftUsername }) => {
+            console.log('User disconnected:', leftUsername);
+            document.getElementById('remoteLabel').textContent = 'Waiting for peer...';
+            if (peerConnection) {
+                peerConnection.close();
+                peerConnection = null;
+            }
+            loadRoomUsers();
+        });
+
+        socket.on('offer', async ({ offer, from }) => {
+            console.log('Received offer from:', from);
+            remotePeerId = from;
+            await handleOffer(offer, from);
+        });
+
+        socket.on('answer', async ({ answer }) => {
+            console.log('Received answer');
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(answer));
+        });
+
+        socket.on('ice-candidate', async ({ candidate }) => {
+            console.log('Received ICE candidate');
+            if (peerConnection && candidate) {
+                await peerConnection.addIceCandidate(new RTCIceCandidate(candidate));
+            }
+        });
+
+        socket.on('gesture-received', ({ gesture, confidence, username: senderUsername, timestamp }) => {
+            console.log('Gesture received:', gesture, confidence);
+            
+            // Show remote gesture
+            showGesture('remote', gesture, confidence);
+
+            // Add to history
+            addGestureToHistory(gesture, confidence, senderUsername, timestamp);
+        });
+
+        // WebRTC Functions
+        async function createOffer(to) {
+            peerConnection = new RTCPeerConnection(configuration);
+
+            // Add local stream tracks
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('ice-candidate', {
+                        candidate: event.candidate,
+                        to: to
+                    });
+                }
+            };
+
+            // Handle remote stream
+            peerConnection.ontrack = (event) => {
+                console.log('Received remote track');
+                document.getElementById('remoteVideo').srcObject = event.streams[0];
+            };
+
+            // Create and send offer
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+
+            socket.emit('offer', {
+                offer: offer,
+                to: to
+            });
+        }
+
+        async function handleOffer(offer, from) {
+            peerConnection = new RTCPeerConnection(configuration);
+
+            // Add local stream tracks
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('ice-candidate', {
+                        candidate: event.candidate,
+                        to: from
+                    });
+                }
+            };
+
+            // Handle remote stream
+            peerConnection.ontrack = (event) => {
+                console.log('Received remote track');
+                document.getElementById('remoteVideo').srcObject = event.streams[0];
+            };
+
+            // Set remote description and create answer
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(offer));
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+
+            socket.emit('answer', {
+                answer: answer,
+                to: from
+            });
+        }
+
+        // Real Gesture Detection using MediaPipe Hands
+        function startGestureDetection() {
+            console.log('Starting MediaPipe Hands gesture detection...');
+            
+            // Initialize MediaPipe Hands
+            hands = new Hands({
+                locateFile: (file) => {
+                    return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+                }
+            });
+
+            hands.setOptions({
+                maxNumHands: 1,
+                modelComplexity: 1,
+                minDetectionConfidence: 0.5,
+                minTrackingConfidence: 0.5
+            });
+
+            hands.onResults(onHandsResults);
+
+            // Start camera for gesture detection
+            const video = document.getElementById('localVideo');
+            if (video.srcObject) {
+                camera = new Camera(video, {
+                    onFrame: async () => {
+                        await hands.send({image: video});
+                    },
+                    width: 640,
+                    height: 480
+                });
+                camera.start();
+            }
+        }
+
+        function onHandsResults(results) {
+            if (!results.multiHandLandmarks || results.multiHandLandmarks.length === 0) {
+                gestureBuffer = []; // Clear buffer when no hand detected
+                return;
+            }
+
+            const landmarks = results.multiHandLandmarks[0];
+            const gesture = recognizeGesture(landmarks);
+            
+            if (gesture) {
+                // Add to buffer
+                gestureBuffer.push(gesture.name);
+                if (gestureBuffer.length > bufferSize) {
+                    gestureBuffer.shift();
+                }
+
+                // Check if we have consistent gesture
+                if (gestureBuffer.length === bufferSize) {
+                    const allSame = gestureBuffer.every(g => g === gestureBuffer[0]);
+                    
+                    if (allSame) {
+                        const confirmedGesture = gestureBuffer[0];
+                        const now = Date.now();
+                        
+                        // Only emit if different gesture or 2 seconds passed
+                        if (confirmedGesture !== lastGesture || now - lastGestureTime > 2000) {
+                            lastGesture = confirmedGesture;
+                            lastGestureTime = now;
+                            
+                            showGesture('local', confirmedGesture, gesture.confidence);
+                            
+                            socket.emit('gesture-detected', {
+                                gesture: confirmedGesture,
+                                confidence: gesture.confidence.toFixed(2),
+                                roomId
+                            });
+                            
+                            gestureBuffer = []; // Clear buffer after successful detection
+                        }
+                    }
+                }
+            } else {
+                gestureBuffer = []; // Clear buffer if no gesture recognized
+            }
+        }
+
+        function recognizeGesture(landmarks) {
+            // Extract key landmark positions
+            const thumb_tip = landmarks[4];
+            const thumb_ip = landmarks[3];
+            const index_tip = landmarks[8];
+            const index_pip = landmarks[6];
+            const middle_tip = landmarks[12];
+            const middle_pip = landmarks[10];
+            const ring_tip = landmarks[16];
+            const ring_pip = landmarks[14];
+            const pinky_tip = landmarks[20];
+            const pinky_pip = landmarks[18];
+            const wrist = landmarks[0];
+            const index_mcp = landmarks[5];
+            const middle_mcp = landmarks[9];
+            const ring_mcp = landmarks[13];
+            const pinky_mcp = landmarks[17];
+
+            // Helper: Check if finger is extended (improved)
+            function isFingerExtended(tip, pip, mcp) {
+                return tip.y < pip.y && pip.y < mcp.y;
+            }
+
+            // Helper: Calculate distance
+            function distance(p1, p2) {
+                return Math.sqrt(Math.pow(p1.x - p2.x, 2) + Math.pow(p1.y - p2.y, 2) + Math.pow(p1.z - p2.z, 2));
+            }
+
+            // Check which fingers are extended
+            const indexExtended = isFingerExtended(index_tip, index_pip, index_mcp);
+            const middleExtended = isFingerExtended(middle_tip, middle_pip, middle_mcp);
+            const ringExtended = isFingerExtended(ring_tip, ring_pip, ring_mcp);
+            const pinkyExtended = isFingerExtended(pinky_tip, pinky_pip, pinky_mcp);
+            const thumbExtended = thumb_tip.x < thumb_ip.x - 0.05 || thumb_tip.x > thumb_ip.x + 0.05;
+
+            const allFingersExtended = indexExtended && middleExtended && ringExtended && pinkyExtended;
+            const allFingersClosed = !indexExtended && !middleExtended && !ringExtended && !pinkyExtended;
+
+            // 2. YES - Thumbs up (HIGHEST PRIORITY)
+            const thumbPointingUp = thumb_tip.y < wrist.y - 0.08;
+            if (thumbPointingUp && allFingersClosed) {
+                return { name: 'Yes', confidence: 0.95 };
+            }
+
+            // 3. NO - Thumbs down (SECOND PRIORITY)
+            const thumbPointingDown = thumb_tip.y > wrist.y + 0.08;
+            if (thumbPointingDown && allFingersClosed) {
+                return { name: 'No', confidence: 0.93 };
+            }
+
+            // 1. HELLO - Open palm with fingers spread
+            const fingersSpread = distance(index_tip, pinky_tip) > 0.15;
+            if (allFingersExtended && thumbExtended && fingersSpread) {
+                return { name: 'Hello', confidence: 0.90 };
+            }
+
+            // 5. BYE - Open hand, less strict than Hello
+            if (allFingersExtended && thumbExtended) {
+                return { name: 'Bye', confidence: 0.85 };
+            }
+
+            // 4. THANK YOU - Flat hand near upper part
+            const handFlat = Math.abs(index_tip.y - middle_tip.y) < 0.04 &&
+                           Math.abs(middle_tip.y - ring_tip.y) < 0.04;
+            const handHigh = wrist.y < 0.4;
+            
+            if (handFlat && allFingersExtended && handHigh) {
+                return { name: 'Thank You', confidence: 0.88 };
+            }
+
+            return null;
+        }
+
+        function showGesture(target, gesture, confidence) {
+            const overlay = document.getElementById(`${target}Gesture`);
+            const textEl = document.getElementById(`${target}GestureText`);
+            const confidenceEl = document.getElementById(`${target}GestureConfidence`);
+
+            textEl.textContent = gesture;
+            confidenceEl.textContent = `Confidence: ${(confidence * 100).toFixed(1)}%`;
+
+            overlay.classList.add('active');
+
+            setTimeout(() => {
+                overlay.classList.remove('active');
+            }, 3000);
+        }
+
+        function addGestureToHistory(gesture, confidence, user, timestamp) {
+            gestureHistory.unshift({
+                gesture,
+                confidence,
+                user,
+                timestamp: new Date(timestamp)
+            });
+
+            // Keep only last 20
+            if (gestureHistory.length > 20) {
+                gestureHistory = gestureHistory.slice(0, 20);
+            }
+
+            updateGesturesList();
+        }
+
+        function updateGesturesList() {
+            const listEl = document.getElementById('gesturesList');
+
+            if (gestureHistory.length === 0) {
+                listEl.innerHTML = '<div class="no-data">No gestures detected yet</div>';
+                return;
+            }
+
+            listEl.innerHTML = gestureHistory.map(item => `
+                <div class="gesture-item">
+                    <div class="gesture-item-header">
+                        <div class="gesture-name">${item.gesture}</div>
+                        <div class="gesture-time">${formatTime(item.timestamp)}</div>
+                    </div>
+                    <div class="gesture-user">by ${item.user}</div>
+                    <div class="gesture-confidence">
+                        Confidence: ${(item.confidence * 100).toFixed(1)}%
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function loadRoomUsers() {
+            try {
+                const response = await fetch(`/api/rooms/${roomId}/users`);
+                const data = await response.json();
+
+                if (data.success) {
+                    updateUsersList(data.data);
+                }
+            } catch (error) {
+                console.error('Error loading users:', error);
+            }
+        }
+
+        function updateUsersList(users) {
+            const listEl = document.getElementById('usersList');
+
+            // Always include current user
+            const allUsers = [
+                { userId, username, status: 'Connected' },
+                ...users
+            ];
+
+            listEl.innerHTML = allUsers.map(user => `
+                <div class="user-item">
+                    <div class="user-avatar">${user.username.charAt(0).toUpperCase()}</div>
+                    <div class="user-info">
+                        <div class="user-name">${user.username}</div>
+                        <div class="user-status">● ${user.status || 'Connected'}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Control functions
+        function toggleVideo() {
+            isVideoEnabled = !isVideoEnabled;
+            const videoTrack = localStream.getVideoTracks()[0];
+            if (videoTrack) {
+                videoTrack.enabled = isVideoEnabled;
+            }
+            const btn = document.getElementById('videoBtn');
+            btn.classList.toggle('disabled');
+        }
+
+        function toggleAudio() {
+            isAudioEnabled = !isAudioEnabled;
+            const audioTrack = localStream.getAudioTracks()[0];
+            if (audioTrack) {
+                audioTrack.enabled = isAudioEnabled;
+            }
+            const btn = document.getElementById('audioBtn');
+            btn.classList.toggle('disabled');
+        }
+
+        function hangUp() {
+            if (confirm('Leave this room?')) {
+                socket.emit('leave-room', { roomId });
+                
+                if (localStream) {
+                    localStream.getTracks().forEach(track => track.stop());
+                }
+                
+                if (peerConnection) {
+                    peerConnection.close();
+                }
+
+                clearInterval(detectionInterval);
+
+                window.location.href = '/';
+            }
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+
+            event.target.classList.add('active');
+            document.getElementById(`${tab}Tab`).classList.add('active');
+        }
+
+        function formatTime(date) {
+            return date.toLocaleTimeString('en-US', {
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            socket.emit('leave-room', { roomId });
+        });
+    </script>
+</body>
+</html>

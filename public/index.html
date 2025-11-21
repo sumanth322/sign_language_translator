@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign Language Translator - Video Call</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            padding: 60px;
+            max-width: 600px;
+            width: 100%;
+            text-align: center;
+        }
+
+        h1 {
+            color: #667eea;
+            font-size: 2.5em;
+            margin-bottom: 15px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .subtitle {
+            color: #666;
+            font-size: 1.1em;
+            margin-bottom: 40px;
+        }
+
+        .form-section {
+            margin-bottom: 30px;
+        }
+
+        .form-section h2 {
+            color: #333;
+            font-size: 1.5em;
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        input[type="text"] {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 1em;
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.1em;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            width: 100%;
+            font-weight: 600;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn:active {
+            transform: translateY(0);
+        }
+
+        .divider {
+            margin: 40px 0;
+            text-align: center;
+            position: relative;
+        }
+
+        .divider::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: #e0e0e0;
+        }
+
+        .divider span {
+            background: white;
+            padding: 0 20px;
+            position: relative;
+            color: #999;
+            font-size: 0.9em;
+        }
+
+        .features {
+            margin-top: 40px;
+            padding-top: 40px;
+            border-top: 1px solid #e0e0e0;
+        }
+
+        .features h3 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .feature-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            text-align: left;
+        }
+
+        .feature-item {
+            display: flex;
+            align-items: center;
+            color: #666;
+        }
+
+        .feature-item::before {
+            content: '✓';
+            color: #667eea;
+            font-weight: bold;
+            font-size: 1.2em;
+            margin-right: 10px;
+        }
+
+        .error {
+            color: #e74c3c;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .success {
+            color: #27ae60;
+            margin-top: 10px;
+            font-size: 0.9em;
+        }
+
+        .loading {
+            display: none;
+            margin-top: 10px;
+        }
+
+        .loading.active {
+            display: block;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #667eea;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🤟 Sign Language Translator</h1>
+        <p class="subtitle">Real-time video calling with gesture recognition</p>
+
+        <div class="form-section">
+            <h2>Create a New Room</h2>
+            <div class="input-group">
+                <input type="text" id="createRoomName" placeholder="Enter room name (optional)">
+            </div>
+            <div class="input-group">
+                <input type="text" id="createUsername" placeholder="Your name" required>
+            </div>
+            <button class="btn" onclick="createRoom()">Create Room</button>
+            <div class="loading" id="createLoading">
+                <div class="spinner"></div>
+            </div>
+            <div class="error" id="createError"></div>
+        </div>
+
+        <div class="divider">
+            <span>OR</span>
+        </div>
+
+        <div class="form-section">
+            <h2>Join Existing Room</h2>
+            <div class="input-group">
+                <input type="text" id="joinRoomId" placeholder="Enter room ID">
+            </div>
+            <div class="input-group">
+                <input type="text" id="joinUsername" placeholder="Your name" required>
+            </div>
+            <button class="btn" onclick="joinRoom()">Join Room</button>
+            <div class="loading" id="joinLoading">
+                <div class="spinner"></div>
+            </div>
+            <div class="error" id="joinError"></div>
+        </div>
+
+        <div class="features">
+            <h3>Features</h3>
+            <div class="feature-list">
+                <div class="feature-item">Real-time video calls</div>
+                <div class="feature-item">Gesture recognition</div>
+                <div class="feature-item">Live translation</div>
+                <div class="feature-item">88% accuracy</div>
+                <div class="feature-item">Low latency</div>
+                <div class="feature-item">Easy to use</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = window.location.origin;
+
+        async function createRoom() {
+            const roomName = document.getElementById('createRoomName').value;
+            const username = document.getElementById('createUsername').value;
+            const errorEl = document.getElementById('createError');
+            const loadingEl = document.getElementById('createLoading');
+
+            errorEl.textContent = '';
+
+            if (!username.trim()) {
+                errorEl.textContent = 'Please enter your name';
+                return;
+            }
+
+            loadingEl.classList.add('active');
+
+            try {
+                // Create user
+                const userResponse = await fetch(`${API_URL}/api/users`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username.trim() })
+                });
+
+                if (!userResponse.ok) {
+                    throw new Error('Failed to create user');
+                }
+
+                const userData = await userResponse.json();
+                const userId = userData.data.id;
+
+                // Create room
+                const roomResponse = await fetch(`${API_URL}/api/rooms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name: roomName.trim() || undefined,
+                        createdBy: username.trim()
+                    })
+                });
+
+                if (!roomResponse.ok) {
+                    throw new Error('Failed to create room');
+                }
+
+                const roomData = await roomResponse.json();
+                const roomId = roomData.data.id;
+
+                // Redirect to room
+                window.location.href = `/room/${roomId}?userId=${userId}&username=${encodeURIComponent(username)}`;
+
+            } catch (error) {
+                errorEl.textContent = error.message;
+            } finally {
+                loadingEl.classList.remove('active');
+            }
+        }
+
+        async function joinRoom() {
+            const roomId = document.getElementById('joinRoomId').value;
+            const username = document.getElementById('joinUsername').value;
+            const errorEl = document.getElementById('joinError');
+            const loadingEl = document.getElementById('joinLoading');
+
+            errorEl.textContent = '';
+
+            if (!roomId.trim()) {
+                errorEl.textContent = 'Please enter room ID';
+                return;
+            }
+
+            if (!username.trim()) {
+                errorEl.textContent = 'Please enter your name';
+                return;
+            }
+
+            loadingEl.classList.add('active');
+
+            try {
+                // Check if room exists
+                const roomResponse = await fetch(`${API_URL}/api/rooms/${roomId.trim()}`);
+                
+                if (!roomResponse.ok) {
+                    throw new Error('Room not found');
+                }
+
+                // Create user
+                const userResponse = await fetch(`${API_URL}/api/users`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username: username.trim() })
+                });
+
+                if (!userResponse.ok) {
+                    throw new Error('Failed to create user');
+                }
+
+                const userData = await userResponse.json();
+                const userId = userData.data.id;
+
+                // Redirect to room
+                window.location.href = `/room/${roomId.trim()}?userId=${userId}&username=${encodeURIComponent(username)}`;
+
+            } catch (error) {
+                errorEl.textContent = error.message;
+            } finally {
+                loadingEl.classList.remove('active');
+            }
+        }
+
+        // Allow Enter key to submit
+        document.getElementById('createRoomName').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') createRoom();
+        });
+        document.getElementById('createUsername').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') createRoom();
+        });
+        document.getElementById('joinRoomId').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') joinRoom();
+        });
+        document.getElementById('joinUsername').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') joinRoom();
+        });
+    </script>
+</body>
+</html>
